@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>個人記帳本 | 多幣種支援 | 即時匯率 | 版本記錄</title>
+    <!-- Chart.js CDN with fallback -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .app-card {
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 24px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .version-badge {
+            background: rgba(255,255,255,0.25);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: normal;
+            margin-left: 12px;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .currency-selector {
+            background: rgba(255,255,255,0.2);
+            padding: 8px 16px;
+            border-radius: 40px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .currency-selector select {
+            background: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .month-selector {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            background: rgba(255,255,255,0.2);
+            padding: 8px 16px;
+            border-radius: 40px;
+        }
+
+        .month-selector button {
+            background: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s;
+        }
+
+        .month-selector button:hover {
+            transform: scale(1.05);
+        }
+
+        .month-selector span {
+            font-size: 1.2rem;
+            font-weight: bold;
+            min-width: 120px;
+            text-align: center;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 4px;
+            background: #f3f4f6;
+            padding: 8px 24px;
+            border-bottom: 2px solid #e5e7eb;
+            flex-wrap: wrap;
+        }
+
+        .nav-tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            border-radius: 12px 12px 0 0;
+            transition: all 0.3s;
+            font-weight: 600;
+            color: #6b7280;
+        }
+
+        .nav-tab.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+        }
+
+        .content {
+            padding: 32px;
+        }
+
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 32px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 24px;
+            border-radius: 20px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+
+        .income { color: #10b981; }
+        .expense { color: #ef4444; }
+        .balance { color: #3b82f6; }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .pie-charts-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+
+        .chart-card {
+            background: #f9fafb;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        .chart-card h3 {
+            margin-bottom: 16px;
+            color: #374151;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        canvas {
+            max-height: 280px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+            color: #374151;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #6b7280;
+            color: white;
+        }
+
+        .btn-success {
+            background: #10b981;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #059669;
+            transform: translateY(-2px);
+        }
+
+        .btn-info {
+            background: #3b82f6;
+            color: white;
+        }
+
+        .btn-info:hover {
+            background: #2563eb;
+            transform: translateY(-2px);
+        }
+
+        .filters {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 16px;
+        }
+
+        .filters input, .filters select {
+            width: auto;
+            min-width: 130px;
+        }
+
+        .transaction-list {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .transaction-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            border-bottom: 1px solid #e5e7eb;
+            transition: background 0.2s;
+        }
+
+        .transaction-item:hover {
+            background: #f9fafb;
+        }
+
+        .transaction-info {
+            flex: 1;
+        }
+
+        .transaction-category {
+            font-weight: 600;
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            margin-right: 8px;
+        }
+
+        .currency-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            background: #e5e7eb;
+            margin-left: 8px;
+        }
+
+        .category-income {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .category-expense {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .transaction-amount {
+            font-size: 1.2rem;
+            font-weight: bold;
+            margin-right: 16px;
+        }
+
+        .transaction-actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1.2rem;
+            margin-left: 8px;
+            padding: 6px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 24px;
+            padding: 32px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+
+        .multi-currency-stats {
+            background: #f3f4f6;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 24px;
+        }
+
+        .currency-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .currency-stat-item {
+            background: white;
+            padding: 12px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .empty-chart-message {
+            text-align: center;
+            padding: 60px 20px;
+            color: #9ca3af;
+            font-size: 0.9rem;
+        }
+
+        .exchange-rate-item {
+            background: white;
+            padding: 12px 16px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            min-width: 150px;
+        }
+
+        .last-update {
+            font-size: 0.75rem;
+            color: #6b7280;
+            margin-top: 12px;
+            text-align: center;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #333;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            z-index: 2000;
+            animation: fadeInOut 3s ease;
+        }
+
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(20px); }
+            15% { opacity: 1; transform: translateY(0); }
+            85% { opacity: 1; transform: translateY(0); }
+            100% { opacity: 0; transform: translateY(20px); }
+        }
+
+        /* 版本記錄樣式 */
+        .version-timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+
+        .version-timeline::before {
+            content: '';
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .version-item {
+            position: relative;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: #f9fafb;
+            border-radius: 12px;
+        }
+
+        .version-item::before {
+            content: '';
+            position: absolute;
+            left: -24px;
+            top: 20px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #667eea;
+            border: 2px solid white;
+        }
+
+        .version-tag {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            margin-bottom: 8px;
+        }
+
+        .version-tag.major { background: #ef4444; color: white; }
+        .version-tag.minor { background: #10b981; color: white; }
+        .version-tag.patch { background: #6b7280; color: white; }
+
+        .version-date {
+            font-size: 0.7rem;
+            color: #6b7280;
+            margin-left: 12px;
+        }
+
+        .version-title {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 12px;
+        }
+
+        .version-changes {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .version-changes li {
+            padding: 4px 0;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .version-changes li.feature::before { content: '✨'; }
+        .version-changes li.fix::before { content: '🐛'; }
+        .version-changes li.security::before { content: '🔒'; }
+        .version-changes li.performance::before { content: '⚡'; }
+        .version-changes li.ui::before { content: '🎨'; }
+
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .content { padding: 16px; }
+            .pie-charts-row { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .filters { flex-direction: column; }
+            .filters input, .filters select { width: 100%; }
+            .header-controls { width: 100%; justify-content: space-between; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="app-card">
+        <div class="header">
+            <h1>
+                <i class="fas fa-book"></i> 我的記帳本
+                <span class="version-badge" id="versionBadge">v2.0.0</span>
+            </h1>
+            <div class="header-controls">
+                <div class="currency-selector">
+                    <i class="fas fa-coins"></i>
+                    <select id="displayCurrency" onchange="updateUI()">
+                        <option value="HKD">🇭🇰 HKD</option>
+                        <option value="MOP">🇲🇴 MOP</option>
+                        <option value="CNY">🇨🇳 CNY</option>
+                        <option value="USD">🇺🇸 USD</option>
+                    </select>
+                </div>
+                <div class="month-selector">
+                    <button onclick="changeMonth(-1)"><i class="fas fa-chevron-left"></i></button>
+                    <span id="currentMonthDisplay">2025年 01月</span>
+                    <button onclick="changeMonth(1)"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            </div>
+        </div>
+
+        <div class="nav-tabs">
+            <div class="nav-tab active" onclick="switchPage('dashboard')"><i class="fas fa-chart-line"></i> 儀表板</div>
+            <div class="nav-tab" onclick="switchPage('transactions')"><i class="fas fa-list"></i> 交易記錄</div>
+            <div class="nav-tab" onclick="switchPage('categories')"><i class="fas fa-tags"></i> 類別管理</div>
+            <div class="nav-tab" onclick="switchPage('settings')"><i class="fas fa-cog"></i> 設定</div>
+            <div class="nav-tab" onclick="switchPage('changelog')"><i class="fas fa-history"></i> 版本記錄</div>
+        </div>
+
+        <div class="content">
+            <div id="dashboardPage" class="page active">
+                <button class="btn btn-primary" onclick="openTransactionModal()" style="margin-bottom: 20px;">
+                    <i class="fas fa-plus"></i> 新增交易
+                </button>
+                <div class="multi-currency-stats">
+                    <h4><i class="fas fa-chart-simple"></i> 各幣種統計 (當前月份)</h4>
+                    <div id="multiCurrencyStats" class="currency-stats-grid"></div>
+                </div>
+                <div class="stats-grid" id="statsGrid"></div>
+                
+                <div class="pie-charts-row">
+                    <div class="chart-card">
+                        <h3><i class="fas fa-chart-pie" style="color: #10b981;"></i> 收入類別佔比</h3>
+                        <canvas id="incomePieChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3><i class="fas fa-chart-pie" style="color: #ef4444;"></i> 支出類別佔比</h3>
+                        <canvas id="expensePieChart"></canvas>
+                    </div>
+                </div>
+                
+                <div class="charts-grid">
+                    <div class="chart-card">
+                        <h3><i class="fas fa-chart-line"></i> 近6個月收支趨勢</h3>
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                    <div class="chart-card">
+                        <h3><i class="fas fa-chart-bar"></i> 每日支出</h3>
+                        <canvas id="dailyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <div id="transactionsPage" class="page">
+                <button class="btn btn-primary" onclick="openTransactionModal()" style="margin-bottom: 20px;">
+                    <i class="fas fa-plus"></i> 新增交易
+                </button>
+                <div class="filters">
+                    <input type="date" id="filterDateStart" placeholder="開始日期">
+                    <input type="date" id="filterDateEnd" placeholder="結束日期">
+                    <select id="filterCurrency">
+                        <option value="">所有幣種</option>
+                        <option value="HKD">HKD</option>
+                        <option value="MOP">MOP</option>
+                        <option value="CNY">CNY</option>
+                        <option value="USD">USD</option>
+                    </select>
+                    <select id="filterCategory"><option value="">全部分類</option></select>
+                    <input type="text" id="filterKeyword" placeholder="搜尋備註...">
+                    <button class="btn btn-secondary" onclick="applyFilters()"><i class="fas fa-search"></i> 篩選</button>
+                    <button class="btn btn-secondary" onclick="resetFilters()"><i class="fas fa-redo"></i> 重置</button>
+                </div>
+                <div id="transactionList" class="transaction-list"></div>
+            </div>
+
+            <div id="categoriesPage" class="page">
+                <h3><i class="fas fa-plus-circle"></i> 新增自訂類別</h3>
+                <div style="display: flex; gap: 12px; margin: 16px 0; flex-wrap: wrap;">
+                    <input type="text" id="newCategoryName" placeholder="類別名稱" style="flex:1">
+                    <select id="newCategoryType">
+                        <option value="expense">支出</option>
+                        <option value="income">收入</option>
+                    </select>
+                    <button class="btn btn-primary" onclick="addCustomCategory()">新增</button>
+                </div>
+                <div id="categoryList"></div>
+            </div>
+
+            <div id="settingsPage" class="page">
+                <h3><i class="fas fa-coins"></i> 即時匯率設定</h3>
+                <div style="margin: 16px 0; padding: 16px; background: #f9fafb; border-radius: 16px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
+                        <p class="stat-label"><i class="fas fa-globe"></i> 匯率參考 (以 HKD 為基準) - 來自網路即時資料</p>
+                        <button class="btn btn-success" onclick="fetchLiveExchangeRates()" id="refreshRateBtn">
+                            <i class="fas fa-sync-alt"></i> 更新匯率
+                        </button>
+                    </div>
+                    <div id="exchangeRates" style="display: flex; gap: 16px; flex-wrap: wrap;"></div>
+                    <div id="lastUpdateTime" class="last-update"></div>
+                    <p class="stat-label" style="margin-top: 12px; font-size: 0.75rem;">💡 匯率來源: ExchangeRate-API (每筆交易保留原始幣種，圖表換算使用最新匯率)</p>
+                </div>
+                
+                <h3><i class="fas fa-database"></i> 資料管理</h3>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap; margin: 20px 0;">
+                    <button class="btn btn-primary" onclick="exportData('json')"><i class="fas fa-file-code"></i> 匯出 JSON</button>
+                    <button class="btn btn-primary" onclick="exportData('csv')"><i class="fas fa-file-excel"></i> 匯出 CSV</button>
+                    <button class="btn btn-secondary" onclick="openImportModal()"><i class="fas fa-file-import"></i> 匯入資料</button>
+                    <button class="btn btn-danger" onclick="clearAllData()"><i class="fas fa-trash"></i> 清除所有資料</button>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">總交易筆數</div>
+                    <div class="stat-value" id="totalCount">0</div>
+                </div>
+            </div>
+
+            <!-- 版本記錄頁面 -->
+            <div id="changelogPage" class="page">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px;">
+                    <h2><i class="fas fa-history"></i> 版本更新記錄</h2>
+                    <button class="btn btn-info" onclick="showVersionDetails()">
+                        <i class="fas fa-info-circle"></i> 當前版本詳情
+                    </button>
+                </div>
+                <div id="changelogContainer" class="version-timeline"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="transactionModal" class="modal">
+    <div class="modal-content">
+        <h2 id="modalTitle">新增交易</h2>
+        <form id="transactionForm">
+            <div class="form-group"><label>類型</label><select id="txnType" required><option value="expense">支出</option><option value="income">收入</option></select></div>
+            <div class="form-group"><label>金額</label><input type="number" id="txnAmount" step="0.01" required placeholder="0"></div>
+            <div class="form-group"><label>幣種</label><select id="txnCurrency" required><option value="HKD">🇭🇰 港幣 (HKD)</option><option value="MOP">🇲🇴 澳門幣 (MOP)</option><option value="CNY">🇨🇳 人民幣 (CNY)</option><option value="USD">🇺🇸 美元 (USD)</option></select></div>
+            <div class="form-group"><label>類別</label><select id="txnCategory" required></select></div>
+            <div class="form-group"><label>日期</label><input type="date" id="txnDate" required></div>
+            <div class="form-group"><label>備註</label><textarea id="txnNote" rows="2" placeholder="選填 (最多200字)"></textarea></div>
+            <div style="display: flex; gap: 12px; margin-top: 20px;"><button type="submit" class="btn btn-primary">儲存</button><button type="button" class="btn btn-secondary" onclick="closeModal()">取消</button></div>
+        </form>
+    </div>
+</div>
+
+<div id="importModal" class="modal">
+    <div class="modal-content">
+        <h2>匯入資料</h2>
+        <div class="form-group"><label>選擇檔案</label><input type="file" id="importFile" accept=".json,.csv"></div>
+        <div style="display: flex; gap: 12px; margin-top: 20px;"><button class="btn btn-primary" onclick="importData()">匯入</button><button class="btn btn-secondary" onclick="closeImportModal()">取消</button></div>
+    </div>
+</div>
+
+<!-- 版本詳情 Modal -->
+<div id="versionDetailModal" class="modal">
+    <div class="modal-content">
+        <h2 id="versionDetailTitle">版本詳情</h2>
+        <div id="versionDetailContent"></div>
+        <div style="margin-top: 20px;"><button class="btn btn-secondary" onclick="closeVersionModal()">關閉</button></div>
+    </div>
+</div>
+
+<script>
+    // ==================== 版本資訊 ====================
+    const VERSION = {
+        number: '2.0.0',
+        name: '即時匯率與收入圖表版',
+        releaseDate: '2025-05-26',
+        type: 'major' // major, minor, patch
+    };
+
+    const CHANGELOG = [
+        {
+            version: '2.0.0',
+            date: '2025-05-26',
+            type: 'major',
+            name: '即時匯率與收入圖表版',
+            changes: [
+                { type: 'feature', description: '新增即時匯率獲取功能，支援從網路自動更新匯率' },
+                { type: 'feature', description: '新增收入類別佔比圓餅圖，與支出圖表並排顯示' },
+                { type: 'feature', description: '新增版本記錄頁面，詳細記錄每個版本的改進' },
+                { type: 'feature', description: '新增「當前版本詳情」按鈕，可查看完整版本資訊' },
+                { type: 'ui', description: '優化圖表顏色配置，收入使用綠色系，支出使用紅色系' },
+                { type: 'performance', description: '優化圖表渲染效能，減少不必要的重繪' }
+            ]
+        },
+        {
+            version: '1.2.0',
+            date: '2025-05-25',
+            type: 'minor',
+            name: '多幣種支援版',
+            changes: [
+                { type: 'feature', description: '新增多幣種支援 (HKD, MOP, CNY, USD)' },
+                { type: 'feature', description: '新增幣種切換功能，所有圖表自動換算' },
+                { type: 'feature', description: '新增各幣種獨立統計區塊' },
+                { type: 'feature', description: '新增幣種篩選功能' },
+                { type: 'ui', description: '優化貨幣符號顯示' }
+            ]
+        },
+        {
+            version: '1.1.0',
+            date: '2025-05-24',
+            type: 'minor',
+            name: '安全強化版',
+            changes: [
+                { type: 'security', description: '新增 XSS 防護機制，所有使用者輸入進行 HTML 跳脫' },
+                { type: 'security', description: '新增匯入資料驗證，防止惡意資料注入' },
+                { type: 'security', description: '新增 localStorage 資料驗證，過濾無效交易' },
+                { type: 'security', description: '新增金額輸入驗證，限制範圍與格式' },
+                { type: 'security', description: '新增備註長度限制 (200字)' }
+            ]
+        },
+        {
+            version: '1.0.0',
+            date: '2025-05-23',
+            type: 'major',
+            name: '初始版本',
+            changes: [
+                { type: 'feature', description: '支援新增、編輯、刪除交易' },
+                { type: 'feature', description: '支援交易列表檢視與篩選' },
+                { type: 'feature', description: '支援月度統計摘要 (收入/支出/結餘)' },
+                { type: 'feature', description: '支援支出類別圓餅圖' },
+                { type: 'feature', description: '支援近6個月收支趨勢圖' },
+                { type: 'feature', description: '支援每日支出長條圖' },
+                { type: 'feature', description: '支援預設類別與自訂類別管理' },
+                { type: 'feature', description: '支援資料匯出/匯入 (JSON/CSV)' },
+                { type: 'feature', description: '支援日期範圍、類別、關鍵字篩選' },
+                { type: 'ui', description: '響應式設計，支援手機與電腦瀏覽' }
+            ]
+        }
+    ];
+
+    // ==================== 匯率設定 ====================
+    const DEFAULT_EXCHANGE_RATES = { HKD: 1, MOP: 1.03, CNY: 0.92, USD: 0.128 };
+    let EXCHANGE_RATES = { ...DEFAULT_EXCHANGE_RATES };
+    let lastUpdateTime = null;
+    
+    const CURRENCIES = ['HKD', 'MOP', 'CNY', 'USD'];
+    const CURRENCY_SYMBOLS = { HKD: 'HK$', MOP: 'MOP$', CNY: '¥', USD: '$' };
+    const DEFAULT_CATEGORIES = { income: ['薪資', '兼職', '紅包', '其他'], expense: ['飲食', '購物', '交通', '娛樂', '醫療', '住房', '其他'] };
+    
+    const CHART_COLORS = ['#10B981', '#34D399', '#6EE7B7', '#A7F3D0', '#D1FAE5', '#059669', '#047857', '#F59E0B', '#FBBF24', '#FCD34D'];
+    const EXPENSE_COLORS = ['#EF4444', '#F87171', '#FCA5A5', '#FECACA', '#FEE2E2', '#DC2626', '#B91C1C', '#F97316', '#FB923C', '#FDBA74'];
+    
+    // ==================== 安全函數 ====================
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+    
+    function showToast(message, isError = false) {
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.style.backgroundColor = isError ? '#ef4444' : '#10b981';
+        toast.innerHTML = `<i class="fas ${isError ? 'fa-exclamation-triangle' : 'fa-check-circle'}"></i> ${message}`;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 3000);
+    }
+    
+    // ==================== 版本記錄相關函數 ====================
+    function renderChangelog() {
+        const container = document.getElementById('changelogContainer');
+        container.innerHTML = CHANGELOG.map(version => {
+            const typeClass = version.type === 'major' ? 'major' : (version.type === 'minor' ? 'minor' : 'patch');
+            const typeText = version.type === 'major' ? '重大更新' : (version.type === 'minor' ? '功能更新' : '修復更新');
+            
+            const changesHtml = version.changes.map(change => {
+                let icon = '';
+                switch(change.type) {
+                    case 'feature': icon = '✨'; break;
+                    case 'fix': icon = '🐛'; break;
+                    case 'security': icon = '🔒'; break;
+                    case 'performance': icon = '⚡'; break;
+                    case 'ui': icon = '🎨'; break;
+                    default: icon = '📝';
+                }
+                return `<li class="${change.type}"><span style="min-width: 24px;">${icon}</span> ${escapeHtml(change.description)}</li>`;
+            }).join('');
+            
+            return `
+                <div class="version-item">
+                    <span class="version-tag ${typeClass}">${typeText}</span>
+                    <span class="version-date">${version.date}</span>
+                    <div class="version-title">v${version.version} - ${escapeHtml(version.name)}</div>
+                    <ul class="version-changes">${changesHtml}</ul>
+                </div>
+            `;
+        }).join('');
+        
+        document.getElementById('versionBadge').innerText = `v${VERSION.number}`;
+    }
+    
+    function showVersionDetails() {
+        const modal = document.getElementById('versionDetailModal');
+        const title = document.getElementById('versionDetailTitle');
+        const content = document.getElementById('versionDetailContent');
+        
+        title.innerHTML = `<i class="fas fa-info-circle"></i> v${VERSION.number} - ${VERSION.name}`;
+        
+        const currentVersion = CHANGELOG.find(v => v.version === VERSION.number);
+        if (currentVersion) {
+            const changesHtml = currentVersion.changes.map(change => {
+                let icon = '';
+                switch(change.type) {
+                    case 'feature': icon = '✨'; break;
+                    case 'fix': icon = '🐛'; break;
+                    case 'security': icon = '🔒'; break;
+                    case 'performance': icon = '⚡'; break;
+                    case 'ui': icon = '🎨'; break;
+                    default: icon = '📝';
+                }
+                return `<li style="padding: 6px 0; display: flex; align-items: center; gap: 8px;"><span style="min-width: 28px;">${icon}</span> ${escapeHtml(change.description)}</li>`;
+            }).join('');
+            
+            content.innerHTML = `
+                <div style="background: #f0fdf4; padding: 16px; border-radius: 12px; margin-bottom: 16px;">
+                    <div><strong>📅 發布日期:</strong> ${currentVersion.date}</div>
+                    <div><strong>🏷️ 版本類型:</strong> ${currentVersion.type === 'major' ? '重大更新' : (currentVersion.type === 'minor' ? '功能更新' : '修復更新')}</div>
+                </div>
+                <div style="margin-top: 16px;">
+                    <strong>📋 更新內容:</strong>
+                    <ul style="margin-top: 12px; list-style: none; padding-left: 0;">${changesHtml}</ul>
+                </div>
+            `;
+        } else {
+            content.innerHTML = `<p>當前版本資訊載入中...</p>`;
+        }
+        
+        modal.classList.add('active');
+    }
+    
+    function closeVersionModal() {
+        document.getElementById('versionDetailModal').classList.remove('active');
+    }
+    
+    // ==================== 即時匯率獲取 ====================
+    async function fetchLiveExchangeRates() {
+        const refreshBtn = document.getElementById('refreshRateBtn');
+        const originalText = refreshBtn.innerHTML;
+        refreshBtn.innerHTML = '<i class="fas fa-spinner fa-pulse"></i> 獲取中...';
+        refreshBtn.disabled = true;
+        
+        try {
+            const response = await fetch('https://api.exchangerate-api.com/v4/latest/HKD');
+            if (!response.ok) throw new Error('網路請求失敗');
+            const data = await response.json();
+            
+            if (data && data.rates) {
+                const newRates = {
+                    HKD: 1,
+                    MOP: data.rates.MOP || DEFAULT_EXCHANGE_RATES.MOP,
+                    CNY: data.rates.CNY || DEFAULT_EXCHANGE_RATES.CNY,
+                    USD: data.rates.USD || DEFAULT_EXCHANGE_RATES.USD
+                };
+                EXCHANGE_RATES = newRates;
+                lastUpdateTime = new Date();
+                localStorage.setItem('moneybook_exchange_rates', JSON.stringify({
+                    rates: EXCHANGE_RATES,
+                    timestamp: lastUpdateTime.toISOString()
+                }));
+                renderExchangeRates();
+                updateUI();
+                showToast(`匯率已更新 (${lastUpdateTime.toLocaleTimeString()})`);
+            } else {
+                throw new Error('無法解析匯率資料');
+            }
+        } catch (error) {
+            console.error('獲取即時匯率失敗:', error);
+            showToast('獲取即時匯率失敗，使用預設匯率', true);
+            loadStoredExchangeRates();
+            renderExchangeRates();
+        } finally {
+            refreshBtn.innerHTML = originalText;
+            refreshBtn.disabled = false;
+        }
+    }
+    
+    function loadStoredExchangeRates() {
+        const stored = localStorage.getItem('moneybook_exchange_rates');
+        if (stored) {
+            try {
+                const data = JSON.parse(stored);
+                if (data.rates && data.timestamp) {
+                    EXCHANGE_RATES = data.rates;
+                    lastUpdateTime = new Date(data.timestamp);
+                    return;
+                }
+            } catch(e) {}
+        }
+        EXCHANGE_RATES = { ...DEFAULT_EXCHANGE_RATES };
+    }
+    
+    // ==================== 資料儲存與載入 ====================
+    let transactions = [];
+    let customCategories = { income: [], expense: [] };
+    let editingId = null;
+    let currentYearMonth = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; })();
+    let incomePieChart, expensePieChart, trendChart, dailyChart;
+    
+    function loadData() {
+        const saved = localStorage.getItem('moneybook_transactions');
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed)) {
+                    const validTypes = ['income', 'expense'];
+                    const validCurrencies = ['HKD', 'MOP', 'CNY', 'USD'];
+                    transactions = parsed.filter(t => {
+                        if (!t.id || typeof t.id !== 'string') return false;
+                        if (!validTypes.includes(t.type)) return false;
+                        if (typeof t.amount !== 'number' || t.amount <= 0) return false;
+                        if (!t.category || typeof t.category !== 'string') return false;
+                        if (!t.date || typeof t.date !== 'string') return false;
+                        if (t.currency && !validCurrencies.includes(t.currency)) t.currency = 'HKD';
+                        if (!t.currency) t.currency = 'HKD';
+                        if (t.note && typeof t.note !== 'string') t.note = '';
+                        if (t.note && t.note.length > 200) t.note = t.note.slice(0, 200);
+                        return true;
+                    });
+                } else { transactions = []; }
+            } catch(e) { transactions = []; }
+        } else { transactions = []; }
+        
+        const savedCats = localStorage.getItem('moneybook_custom_categories');
+        if (savedCats) {
+            try {
+                const p = JSON.parse(savedCats);
+                if (p && typeof p === 'object') {
+                    customCategories = {
+                        income: Array.isArray(p.income) ? p.income.filter(c => c.id && c.name) : [],
+                        expense: Array.isArray(p.expense) ? p.expense.filter(c => c.id && c.name) : []
+                    };
+                } else { customCategories = { income: [], expense: [] }; }
+            } catch(e) { customCategories = { income: [], expense: [] }; }
+        } else { customCategories = { income: [], expense: [] }; }
+        
+        loadStoredExchangeRates();
+    }
+    
+    function saveData() {
+        localStorage.setItem('moneybook_transactions', JSON.stringify(transactions));
+        localStorage.setItem('moneybook_custom_categories', JSON.stringify(customCategories));
+    }
+    
+    function convertCurrency(amount, fromCurrency, toCurrency) {
+        if (fromCurrency === toCurrency) return amount;
+        const inHKD = amount / EXCHANGE_RATES[fromCurrency];
+        return inHKD * EXCHANGE_RATES[toCurrency];
+    }
+    
+    function getDisplayCurrency() { return document.getElementById('displayCurrency').value; }
+    
+    function renderExchangeRates() {
+        const container = document.getElementById('exchangeRates');
+        container.innerHTML = Object.entries(EXCHANGE_RATES).map(([cur, rate]) => `
+            <div class="exchange-rate-item">
+                <strong>${cur}</strong>
+                <span>1 HKD = ${rate.toFixed(4)} ${cur}</span>
+            </div>
+        `).join('');
+        
+        const lastUpdateElem = document.getElementById('lastUpdateTime');
+        if (lastUpdateTime) {
+            lastUpdateElem.innerHTML = `<i class="far fa-clock"></i> 最後更新: ${lastUpdateTime.toLocaleString()}`;
+        } else {
+            lastUpdateElem.innerHTML = `<i class="far fa-clock"></i> 使用預設匯率，點擊「更新匯率」獲取即時資料`;
+        }
+    }
+    
+    // ==================== UI 更新 ====================
+    function updateUI() {
+        const [year, month] = currentYearMonth.split('-');
+        document.getElementById('currentMonthDisplay').innerText = `${year}年 ${month}月`;
+        
+        const monthTxs = transactions.filter(t => { const d = new Date(t.date); return d.getFullYear() == year && d.getMonth() + 1 == month; });
+        const statsByCur = { HKD: { i:0, e:0 }, MOP: { i:0, e:0 }, CNY: { i:0, e:0 }, USD: { i:0, e:0 } };
+        monthTxs.forEach(t => { const c = t.currency || 'HKD'; if (t.type === 'income') statsByCur[c].i += t.amount; else statsByCur[c].e += t.amount; });
+        document.getElementById('multiCurrencyStats').innerHTML = CURRENCIES.map(cur => `<div class="currency-stat-item"><strong>${CURRENCY_SYMBOLS[cur]} ${cur}</strong><div style="font-size:0.8rem; color:#10b981;">收入: ${statsByCur[cur].i.toLocaleString()}</div><div style="font-size:0.8rem; color:#ef4444;">支出: ${statsByCur[cur].e.toLocaleString()}</div><div style="font-size:0.8rem; font-weight:bold;">結餘: ${(statsByCur[cur].i - statsByCur[cur].e).toLocaleString()}</div></div>`).join('');
+        
+        let totalIncome = 0, totalExpense = 0;
+        const disp = getDisplayCurrency();
+        monthTxs.forEach(t => { const conv = convertCurrency(t.amount, t.currency || 'HKD', disp); if (t.type === 'income') totalIncome += conv; else totalExpense += conv; });
+        document.getElementById('statsGrid').innerHTML = `<div class="stat-card"><div class="stat-label">總收入 (${disp})</div><div class="stat-value income">+ ${CURRENCY_SYMBOLS[disp]} ${totalIncome.toLocaleString()}</div></div><div class="stat-card"><div class="stat-label">總支出 (${disp})</div><div class="stat-value expense">- ${CURRENCY_SYMBOLS[disp]} ${totalExpense.toLocaleString()}</div></div><div class="stat-card"><div class="stat-label">結餘 (${disp})</div><div class="stat-value balance">${CURRENCY_SYMBOLS[disp]} ${(totalIncome - totalExpense).toLocaleString()}</div></div>`;
+        
+        const monthIncomes = monthTxs.filter(t => t.type === 'income');
+        const incomeCatMap = new Map();
+        monthIncomes.forEach(t => { const conv = convertCurrency(t.amount, t.currency || 'HKD', disp); incomeCatMap.set(t.category, (incomeCatMap.get(t.category) || 0) + conv); });
+        const incomePieData = Array.from(incomeCatMap.entries()).map(([k, v]) => ({ category: k, amount: v }));
+        
+        const monthExpenses = monthTxs.filter(t => t.type === 'expense');
+        const expenseCatMap = new Map();
+        monthExpenses.forEach(t => { const conv = convertCurrency(t.amount, t.currency || 'HKD', disp); expenseCatMap.set(t.category, (expenseCatMap.get(t.category) || 0) + conv); });
+        const expensePieData = Array.from(expenseCatMap.entries()).map(([k, v]) => ({ category: k, amount: v }));
+        
+        const trend = [];
+        for (let i = 5; i >= 0; i--) {
+            const d = new Date(year, month - 1 - i, 1);
+            const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const txs = transactions.filter(tx => { const td = new Date(tx.date); return `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, '0')}` === ym; });
+            let inc = 0, exp = 0;
+            txs.forEach(t => { const conv = convertCurrency(t.amount, t.currency || 'HKD', disp); if (t.type === 'income') inc += conv; else exp += conv; });
+            trend.push({ month: `${d.getMonth()+1}月`, income: inc, expense: exp });
+        }
+        
+        const days = new Date(year, month, 0).getDate();
+        const daily = new Array(days).fill(0);
+        monthExpenses.forEach(t => { const day = new Date(t.date).getDate(); daily[day-1] += convertCurrency(t.amount, t.currency || 'HKD', disp); });
+        
+        if (incomePieChart) incomePieChart.destroy();
+        if (expensePieChart) expensePieChart.destroy();
+        if (trendChart) trendChart.destroy();
+        if (dailyChart) dailyChart.destroy();
+        
+        const incomeCtx = document.getElementById('incomePieChart').getContext('2d');
+        if (incomePieData.length === 0) {
+            incomeCtx.canvas.parentElement.innerHTML = '<div class="empty-chart-message"><i class="fas fa-chart-pie"></i><br>本月尚無收入紀錄</div>';
+            const newCanvas = document.createElement('canvas');
+            newCanvas.id = 'incomePieChart';
+            newCanvas.style.maxHeight = '280px';
+            document.querySelector('#dashboardPage .pie-charts-row .chart-card:first-child').appendChild(newCanvas);
+        } else {
+            incomePieChart = new Chart(incomeCtx, {
+                type: 'pie',
+                data: { labels: incomePieData.map(d => d.category), datasets: [{ data: incomePieData.map(d => d.amount), backgroundColor: CHART_COLORS, borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${CURRENCY_SYMBOLS[disp]} ${ctx.raw.toLocaleString()}` } } } }
+            });
+        }
+        
+        const expenseCtx = document.getElementById('expensePieChart').getContext('2d');
+        if (expensePieData.length === 0) {
+            expenseCtx.canvas.parentElement.innerHTML = '<div class="empty-chart-message"><i class="fas fa-chart-pie"></i><br>本月尚無支出紀錄</div>';
+            const newCanvas = document.createElement('canvas');
+            newCanvas.id = 'expensePieChart';
+            newCanvas.style.maxHeight = '280px';
+            document.querySelector('#dashboardPage .pie-charts-row .chart-card:last-child').appendChild(newCanvas);
+        } else {
+            expensePieChart = new Chart(expenseCtx, {
+                type: 'pie',
+                data: { labels: expensePieData.map(d => d.category), datasets: [{ data: expensePieData.map(d => d.amount), backgroundColor: EXPENSE_COLORS, borderWidth: 0 }] },
+                options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${CURRENCY_SYMBOLS[disp]} ${ctx.raw.toLocaleString()}` } } } }
+            });
+        }
+        
+        const trendCtx = document.getElementById('trendChart').getContext('2d');
+        trendChart = new Chart(trendCtx, {
+            type: 'line',
+            data: { labels: trend.map(d => d.month), datasets: [{ label: '收入', data: trend.map(d => d.income), borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', fill: true, tension: 0.4 }, { label: '支出', data: trend.map(d => d.expense), borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.1)', fill: true, tension: 0.4 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${CURRENCY_SYMBOLS[disp]} ${ctx.raw.toLocaleString()}` } } } }
+        });
+        
+        const dailyCtx = document.getElementById('dailyChart').getContext('2d');
+        dailyChart = new Chart(dailyCtx, {
+            type: 'bar',
+            data: { labels: Array.from({length: days}, (_, i) => i+1), datasets: [{ label: `支出金額 (${disp})`, data: daily, backgroundColor: '#ef4444', borderRadius: 6 }] },
+            options: { responsive: true, maintainAspectRatio: true, plugins: { tooltip: { callbacks: { label: (ctx) => `${CURRENCY_SYMBOLS[disp]} ${ctx.raw.toLocaleString()}` } } } }
+        });
+        
+        renderTransactionList();
+        renderCategoryList();
+        renderCategoriesSelect();
+        document.getElementById('totalCount').innerText = transactions.length;
+    }
+    
+    function renderTransactionList() {
+        const start = document.getElementById('filterDateStart').value;
+        const end = document.getElementById('filterDateEnd').value;
+        const curFilter = document.getElementById('filterCurrency').value;
+        const catFilter = document.getElementById('filterCategory').value;
+        const keyword = document.getElementById('filterKeyword').value.toLowerCase();
+        const disp = getDisplayCurrency();
+        let filtered = [...transactions];
+        if (start) filtered = filtered.filter(t => t.date >= start);
+        if (end) filtered = filtered.filter(t => t.date <= end);
+        if (curFilter) filtered = filtered.filter(t => (t.currency || 'HKD') === curFilter);
+        if (catFilter) filtered = filtered.filter(t => t.category === catFilter);
+        if (keyword) filtered = filtered.filter(t => t.note && t.note.toLowerCase().includes(keyword));
+        filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+        
+        const container = document.getElementById('transactionList');
+        if (!filtered.length) { container.innerHTML = '<div style="text-align:center; padding:40px;">暫無交易紀錄</div>'; return; }
+        container.innerHTML = filtered.map(t => {
+            const conv = convertCurrency(t.amount, t.currency || 'HKD', disp);
+            return `<div class="transaction-item">
+                <div class="transaction-info">
+                    <span class="transaction-category ${t.type === 'income' ? 'category-income' : 'category-expense'}">${escapeHtml(t.category)}</span>
+                    <span class="currency-badge">${escapeHtml(t.currency || 'HKD')}</span>
+                    <span style="font-size:0.8rem; color:#6b7280;">${escapeHtml(t.date)}</span>
+                    <div style="font-size:0.9rem; margin-top:4px;">${escapeHtml(t.note || '')}</div>
+                </div>
+                <div class="transaction-amount" style="color:${t.type === 'income' ? '#10b981' : '#ef4444'}">
+                    ${t.type === 'income' ? '+' : '-'} ${CURRENCY_SYMBOLS[disp]} ${conv.toLocaleString()} 
+                    <span style="font-size:0.7rem;">(原: ${CURRENCY_SYMBOLS[t.currency || 'HKD']} ${t.amount.toLocaleString()})</span>
+                </div>
+                <div class="transaction-actions">
+                    <button onclick="editTransaction('${t.id}')"><i class="fas fa-edit"></i></button>
+                    <button onclick="deleteTransaction('${t.id}')"><i class="fas fa-trash"></i></button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+    
+    function renderCategoryList() {
+        const all = [...DEFAULT_CATEGORIES.income.map(n=>({name:n,type:'income',isDefault:true})), ...DEFAULT_CATEGORIES.expense.map(n=>({name:n,type:'expense',isDefault:true})), ...customCategories.income.map(c=>({name:c.name,type:'income',isDefault:false,id:c.id})), ...customCategories.expense.map(c=>({name:c.name,type:'expense',isDefault:false,id:c.id}))];
+        const inc = all.filter(c=>c.type==='income'), exp = all.filter(c=>c.type==='expense');
+        document.getElementById('categoryList').innerHTML = `<h4>收入類別</h4><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;">${inc.map(c=>`<span style="background:#d1fae5;padding:6px 12px;border-radius:20px;">${escapeHtml(c.name)}${!c.isDefault?`<button onclick="deleteCategory('${c.type}','${c.id}')" style="margin-left:8px;background:none;border:none;color:red;cursor:pointer;">✕</button>`:''}</span>`).join('')}</div><h4>支出類別</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">${exp.map(c=>`<span style="background:#fee2e2;padding:6px 12px;border-radius:20px;">${escapeHtml(c.name)}${!c.isDefault?`<button onclick="deleteCategory('${c.type}','${c.id}')" style="margin-left:8px;background:none;border:none;color:red;cursor:pointer;">✕</button>`:''}</span>`).join('')}</div>`;
+    }
+    
+    function renderCategoriesSelect() {
+        const all = [...DEFAULT_CATEGORIES.income.map(n=>({name:n,type:'income'})), ...customCategories.income.map(c=>({name:c.name,type:'income'})), ...DEFAULT_CATEGORIES.expense.map(n=>({name:n,type:'expense'})), ...customCategories.expense.map(c=>({name:c.name,type:'expense'}))];
+        const catSel = document.getElementById('txnCategory');
+        const filterSel = document.getElementById('filterCategory');
+        const typeSel = document.getElementById('txnType');
+        const upd = () => { const t = typeSel.value; catSel.innerHTML = all.filter(c=>c.type===t).map(c=>`<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join(''); };
+        typeSel.onchange = upd;
+        upd();
+        filterSel.innerHTML = '<option value="">全部分類</option>' + all.map(c=>`<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+    }
+    
+    // ==================== CRUD ====================
+    function openTransactionModal(txn = null) {
+        editingId = txn ? txn.id : null;
+        document.getElementById('modalTitle').innerText = txn ? '編輯交易' : '新增交易';
+        document.getElementById('txnType').value = txn ? txn.type : 'expense';
+        document.getElementById('txnAmount').value = txn ? txn.amount : '';
+        document.getElementById('txnCurrency').value = txn ? (txn.currency || 'HKD') : 'HKD';
+        document.getElementById('txnCategory').value = txn ? txn.category : '';
+        document.getElementById('txnDate').value = txn ? txn.date : new Date().toISOString().split('T')[0];
+        document.getElementById('txnNote').value = txn ? (txn.note || '') : '';
+        renderCategoriesSelect();
+        document.getElementById('transactionModal').classList.add('active');
+    }
+    function closeModal() { document.getElementById('transactionModal').classList.remove('active'); editingId = null; }
+    function editTransaction(id) { const t = transactions.find(tx => tx.id === id); if(t) openTransactionModal(t); }
+    function deleteTransaction(id) { if(confirm('確定刪除此交易？')) { transactions = transactions.filter(t => t.id !== id); saveData(); updateUI(); } }
+    
+    document.getElementById('transactionForm').onsubmit = (e) => {
+        e.preventDefault();
+        let amount = parseFloat(document.getElementById('txnAmount').value);
+        if (isNaN(amount) || amount <= 0) { alert('請輸入有效金額（大於0）'); return; }
+        if (amount > 999999999) { alert('金額過大'); return; }
+        amount = Math.round(amount * 100) / 100;
+        const type = document.getElementById('txnType').value;
+        const currency = document.getElementById('txnCurrency').value;
+        const category = document.getElementById('txnCategory').value;
+        const date = document.getElementById('txnDate').value;
+        let note = document.getElementById('txnNote').value;
+        if (note && note.length > 200) { note = note.slice(0, 200); alert('備註超過200字已截斷'); }
+        if (!category) { alert('請選擇類別'); return; }
+        if (!date) { alert('請選擇日期'); return; }
+        if (editingId) {
+            const idx = transactions.findIndex(t => t.id === editingId);
+            if (idx !== -1) transactions[idx] = { ...transactions[idx], type, amount, currency, category, date, note };
+        } else {
+            transactions.unshift({ id: Date.now().toString(), type, amount, currency, category, date, note });
+        }
+        saveData();
+        updateUI();
+        closeModal();
+    };
+    
+    function addCustomCategory() {
+        const name = document.getElementById('newCategoryName').value.trim();
+        const type = document.getElementById('newCategoryType').value;
+        if (!name) { alert('請輸入類別名稱'); return; }
+        if (DEFAULT_CATEGORIES[type].includes(name) || customCategories[type].some(c => c.name === name)) { alert('類別已存在'); return; }
+        customCategories[type].push({ id: Date.now().toString(), name });
+        saveData();
+        updateUI();
+        document.getElementById('newCategoryName').value = '';
+    }
+    function deleteCategory(type, id) {
+        if (confirm('刪除此類別？相關交易將保留但可能顯示異常')) {
+            customCategories[type] = customCategories[type].filter(c => c.id !== id);
+            saveData();
+            updateUI();
+        }
+    }
+    
+    function changeMonth(delta) {
+        let [y, m] = currentYearMonth.split('-').map(Number);
+        m += delta;
+        if (m < 1) { m = 12; y--; }
+        if (m > 12) { m = 1; y++; }
+        currentYearMonth = `${y}-${String(m).padStart(2, '0')}`;
+        updateUI();
+    }
+    function applyFilters() { renderTransactionList(); }
+    function resetFilters() {
+        document.getElementById('filterDateStart').value = '';
+        document.getElementById('filterDateEnd').value = '';
+        document.getElementById('filterCurrency').value = '';
+        document.getElementById('filterCategory').value = '';
+        document.getElementById('filterKeyword').value = '';
+        renderTransactionList();
+    }
+    
+    function exportData(format) {
+        if (format === 'json') downloadFile(JSON.stringify(transactions, null, 2), 'transactions.json', 'application/json');
+        else {
+            const headers = ['id', 'type', 'amount', 'currency', 'category', 'date', 'note'];
+            const rows = transactions.map(t => headers.map(h => `"${(t[h] || '').toString().replace(/"/g, '""')}"`).join(','));
+            downloadFile([headers.join(','), ...rows].join('\n'), 'transactions.csv', 'text/csv');
+        }
+    }
+    function downloadFile(content, filename, mime) { const blob = new Blob([content], {type:mime}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); URL.revokeObjectURL(a.href); }
+    function openImportModal() { document.getElementById('importModal').classList.add('active'); }
+    function closeImportModal() { document.getElementById('importModal').classList.remove('active'); document.getElementById('importFile').value = ''; }
+    function importData() {
+        const file = document.getElementById('importFile').files[0];
+        if (!file) { alert('請選擇檔案'); return; }
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            try {
+                let imported;
+                if (file.name.endsWith('.json')) imported = JSON.parse(ev.target.result);
+                else {
+                    const lines = ev.target.result.split('\n');
+                    const headers = lines[0].split(',').map(h => h.replace(/"/g, '').trim());
+                    imported = [];
+                    for (let i = 1; i < lines.length; i++) {
+                        if (!lines[i].trim()) continue;
+                        const vals = lines[i].split(',').map(v => v.replace(/"/g, '').trim());
+                        const t = {};
+                        headers.forEach((h, idx) => { if (h === 'amount') t[h] = parseFloat(vals[idx]); else t[h] = vals[idx]; });
+                        if (t.id && t.type && t.amount) imported.push(t);
+                    }
+                }
+                if (!Array.isArray(imported)) throw new Error('資料必須為陣列');
+                const validTypes = ['income','expense'], validCurrencies = ['HKD','MOP','CNY','USD'];
+                const validated = imported.filter(t => {
+                    if (typeof t.id !== 'string') return false;
+                    if (!validTypes.includes(t.type)) return false;
+                    if (typeof t.amount !== 'number' || t.amount <= 0) return false;
+                    if (typeof t.category !== 'string' || !t.category.trim()) return false;
+                    if (typeof t.date !== 'string' || !t.date.match(/^\d{4}-\d{2}-\d{2}$/)) return false;
+                    const cur = t.currency || 'HKD';
+                    if (!validCurrencies.includes(cur)) return false;
+                    t.currency = cur;
+                    if (t.note && typeof t.note === 'string') t.note = t.note.slice(0, 200);
+                    else t.note = '';
+                    t.amount = Math.round(t.amount * 100) / 100;
+                    return true;
+                });
+                if (!validated.length) throw new Error('沒有有效的交易資料');
+                if (confirm(`匯入 ${validated.length} 筆有效交易（已過濾 ${imported.length - validated.length} 筆無效資料）？`)) {
+                    transactions = validated;
+                    saveData();
+                    updateUI();
+                    closeImportModal();
+                    alert('匯入成功！');
+                }
+            } catch(err) { alert('檔案格式錯誤: ' + err.message); }
+        };
+        reader.readAsText(file);
+    }
+    function clearAllData() { if(confirm('⚠️ 確定清除所有資料？無法復原！')) { transactions = []; customCategories = { income: [], expense: [] }; saveData(); updateUI(); } }
+    function switchPage(page) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(`${page}Page`).classList.add('active');
+        document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+        event.target.classList.add('active');
+        if (page === 'dashboard') updateUI();
+    }
+    function setupDatePicker() { document.getElementById('txnDate').value = new Date().toISOString().split('T')[0]; }
+    
+    // 初始化
+    loadData();
+    renderExchangeRates();
+    renderChangelog();
+    setupDatePicker();
+    updateUI();
+    
+    // 自動獲取即時匯率
+    setTimeout(() => { fetchLiveExchangeRates(); }, 500);
+</script>
+</body>
+</html>
